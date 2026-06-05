@@ -93,15 +93,15 @@ def predict_stock(data: RequestPrediksi):
         "status": status,
     }
 
-
 # --- Blok evaluasi model, hanya berjalan saat script dieksekusi langsung ---
 if __name__ == "__main__":
     import matplotlib.pyplot as plt
-    from sklearn.metrics import mean_squared_error, r2_score
+    import numpy as np
+    from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
 
     print("\n=== Evaluasi Model Random Forest (Testing Lokal) ===")
 
-    # Data dummy (diperbanyak sedikit agar grafik visualisasinya lebih terbentuk)
+    # Data dummy (Sesuai permintaan: TIDAK DIUBAH)
     data = [
         {
             "populasi": 1000,
@@ -149,25 +149,34 @@ if __name__ == "__main__":
     X = df[["populasi", "berat_rata_rata", "suhu_air", "ph_air", "kejernihan"]]
     y = df["pakan_habis"]
 
-    # Training Model
-    model = RandomForestRegressor(n_estimators=100, random_state=42)
+    # Training Model (Tambahkan oob_score=True untuk validasi internal tanpa perlu split data)
+    model = RandomForestRegressor(n_estimators=100, random_state=42, oob_score=True)
     model.fit(X, y)
 
-    # Prediksi menggunakan data yang sama untuk melihat akurasi training
+    # Prediksi menggunakan data yang sama untuk melihat performa training
     y_pred = model.predict(X)
 
+    # Kalkulasi Metrik Evaluasi
+    oob_score = model.oob_score_
+    mae = mean_absolute_error(y, y_pred)
+    mse = mean_squared_error(y, y_pred)
+    r2 = r2_score(y, y_pred)
+
     # Cetak Metrik Evaluasi
-    print("MSE (Mean Squared Error):", round(mean_squared_error(y, y_pred), 4))
-    print("R2 Score (Akurasi):", round(r2_score(y, y_pred), 4))
+    print("Out-of-Bag (OOB) Score   :", round(oob_score, 4))
+    print("MAE (Mean Absolute Error):", round(mae, 4))
+    print("MSE (Mean Squared Error) :", round(mse, 4))
+    print("R2 Score (Akurasi Train) :", round(r2, 4))
     print("===============================================\n")
 
     # ==========================================
     # VISUALISASI HASIL PREDIKSI (MATPLOTLIB)
     # ==========================================
-    plt.figure(figsize=(12, 5))
+    # Perlebar kanvas untuk menampung 3 grafik
+    plt.figure(figsize=(18, 5))
 
     # Plot 1: Grafik Garis (Melihat Tren Aktual vs Prediksi per Hari)
-    plt.subplot(1, 2, 1)
+    plt.subplot(1, 3, 1)
     plt.plot(range(1, len(y) + 1), y, marker="o", label="Aktual (Real)", color="blue")
     plt.plot(
         range(1, len(y_pred) + 1),
@@ -177,28 +186,41 @@ if __name__ == "__main__":
         label="Prediksi (Model)",
         color="red",
     )
-    plt.title("Tren Konsumsi Pakan: Aktual vs Prediksi")
+    plt.title("Tren Konsumsi: Aktual vs Prediksi")
     plt.xlabel("Data Hari ke-")
     plt.ylabel("Pakan Habis (kg)")
     plt.legend()
     plt.grid(True, linestyle=":", alpha=0.7)
 
     # Plot 2: Scatter Plot (Melihat Sebaran Error / Kesesuaian Prediksi)
-    plt.subplot(1, 2, 2)
+    plt.subplot(1, 3, 2)
     plt.scatter(y, y_pred, color="green", zorder=5)
-    # Membuat garis diagonal referensi (Jika prediksi 100% akurat, titik akan berada tepat di garis ini)
+    # Membuat garis diagonal referensi
     plt.plot(
         [min(y), max(y)],
         [min(y), max(y)],
         linestyle="--",
         color="gray",
-        label="Garis Ideal (Akurat)",
+        label="Garis Ideal (100% Akurat)",
     )
-    plt.title("Sebaran Akurasi: Nilai Aktual vs Prediksi")
+    plt.title("Sebaran Akurasi Prediksi")
     plt.xlabel("Nilai Pakan Aktual (kg)")
     plt.ylabel("Nilai Pakan Prediksi (kg)")
     plt.legend()
     plt.grid(True, linestyle=":", alpha=0.7)
+
+    # Plot 3: Feature Importance (Grafik Tambahan)
+    plt.subplot(1, 3, 3)
+    importances = model.feature_importances_
+    features = X.columns
+    # Mengurutkan fitur dari yang dampaknya terkecil ke terbesar
+    indices = np.argsort(importances)
+    
+    plt.barh(range(len(indices)), importances[indices], color="purple", align="center")
+    plt.yticks(range(len(indices)), [features[i] for i in indices])
+    plt.title("Feature Importance (Pengaruh Variabel)")
+    plt.xlabel("Tingkat Signifikansi")
+    plt.grid(True, linestyle=":", alpha=0.7, axis="x")
 
     # Tampilkan jendela grafik
     plt.tight_layout()
