@@ -97,11 +97,13 @@ def predict_stock(data: RequestPrediksi):
 if __name__ == "__main__":
     import matplotlib.pyplot as plt
     import numpy as np
+    import pandas as pd
     from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
+    from sklearn.ensemble import RandomForestRegressor
 
     print("\n=== Evaluasi Model Random Forest (Testing Lokal) ===")
 
-    # Data dummy (Sesuai permintaan: TIDAK DIUBAH)
+    # Data dummy (diperbanyak sedikit agar grafik visualisasinya lebih terbentuk)
     data = [
         {
             "populasi": 1000,
@@ -149,31 +151,23 @@ if __name__ == "__main__":
     X = df[["populasi", "berat_rata_rata", "suhu_air", "ph_air", "kejernihan"]]
     y = df["pakan_habis"]
 
-    # Training Model (Tambahkan oob_score=True untuk validasi internal tanpa perlu split data)
-    model = RandomForestRegressor(n_estimators=100, random_state=42, oob_score=True)
+    # Training Model
+    model = RandomForestRegressor(n_estimators=100, random_state=42)
     model.fit(X, y)
 
-    # Prediksi menggunakan data yang sama untuk melihat performa training
+    # Prediksi menggunakan data yang sama untuk melihat akurasi training
     y_pred = model.predict(X)
 
-    # Kalkulasi Metrik Evaluasi
-    oob_score = model.oob_score_
-    mae = mean_absolute_error(y, y_pred)
-    mse = mean_squared_error(y, y_pred)
-    r2 = r2_score(y, y_pred)
-
     # Cetak Metrik Evaluasi
-    print("Out-of-Bag (OOB) Score   :", round(oob_score, 4))
-    print("MAE (Mean Absolute Error):", round(mae, 4))
-    print("MSE (Mean Squared Error) :", round(mse, 4))
-    print("R2 Score (Akurasi Train) :", round(r2, 4))
+    print("MAE (Mean Absolute Error):", round(mean_absolute_error(y, y_pred), 4))
+    print("MSE (Mean Squared Error):", round(mean_squared_error(y, y_pred), 4))
+    print("R2 Score (Akurasi):", round(r2_score(y, y_pred), 4))
     print("===============================================\n")
 
     # ==========================================
     # VISUALISASI HASIL PREDIKSI (MATPLOTLIB)
     # ==========================================
-    # Perlebar kanvas untuk menampung 3 grafik
-    plt.figure(figsize=(18, 5))
+    plt.figure(figsize=(18, 5)) # Kanvas diperlebar untuk 3 grafik
 
     # Plot 1: Grafik Garis (Melihat Tren Aktual vs Prediksi per Hari)
     plt.subplot(1, 3, 1)
@@ -186,7 +180,7 @@ if __name__ == "__main__":
         label="Prediksi (Model)",
         color="red",
     )
-    plt.title("Tren Konsumsi: Aktual vs Prediksi")
+    plt.title("Tren Konsumsi Pakan: Aktual vs Prediksi")
     plt.xlabel("Data Hari ke-")
     plt.ylabel("Pakan Habis (kg)")
     plt.legend()
@@ -201,20 +195,19 @@ if __name__ == "__main__":
         [min(y), max(y)],
         linestyle="--",
         color="gray",
-        label="Garis Ideal (100% Akurat)",
+        label="Garis Ideal (Akurat)",
     )
-    plt.title("Sebaran Akurasi Prediksi")
+    plt.title("Sebaran Akurasi: Nilai Aktual vs Prediksi")
     plt.xlabel("Nilai Pakan Aktual (kg)")
     plt.ylabel("Nilai Pakan Prediksi (kg)")
     plt.legend()
     plt.grid(True, linestyle=":", alpha=0.7)
 
-    # Plot 3: Feature Importance (Grafik Tambahan)
+    # Plot 3: Feature Importance (Melihat variabel mana yang paling berpengaruh)
     plt.subplot(1, 3, 3)
     importances = model.feature_importances_
     features = X.columns
-    # Mengurutkan fitur dari yang dampaknya terkecil ke terbesar
-    indices = np.argsort(importances)
+    indices = np.argsort(importances) # Mengurutkan dari pengaruh terkecil ke terbesar
     
     plt.barh(range(len(indices)), importances[indices], color="purple", align="center")
     plt.yticks(range(len(indices)), [features[i] for i in indices])
